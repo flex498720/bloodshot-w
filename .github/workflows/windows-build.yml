@@ -1,1 +1,46 @@
+name: windows-build
 
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths: ['.github/workflows/windows-build.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Windows x64 zip
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Keep LF line endings
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Download toolchain and dependencies
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .\scripts\windows-setup.ps1 -FfmpegLicense lgpl
+
+      - name: Build and package
+        shell: bash
+        run: |
+          export PATH="$PATH:/c/Program Files/LLVM/bin"
+          bash scripts/package-cli.sh --target windows-x64 \
+            --version 0.1.0-local --channel dev \
+            --out target/bloodshot-windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bloodshot-windows-x64
+          path: target/bloodshot-windows-x64.zip
+          if-no-files-found: error
